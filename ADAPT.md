@@ -125,19 +125,23 @@ git-хост команды (`⟪ADAPT: ваш git-хост⟫`), дев-VPN (`�
 | Что | Тип значения (пример) | Где искать |
 |---|---|---|
 | Путь/группа репо | группа/путь фронт-репо, имя монорепо, `apps/<app>` | `delivery_setup`, `repo-conventions`, `qa_mr` |
-| Команды «зелёной последовательности» | типовые: type-check / eslint / stylelint / test / unused / format | `repo-conventions`, `delivery_setup` |
+| Файлы инструкций репо | корневой `AGENTS.md` / `CLAUDE.md`, под-гайд приложения, каталог правил по областям (если есть) | `repo-conventions`, `delivery_setup`, `track-a`, `delivery_orchestrator` |
+| Команды «зелёной последовательности» | составная команда статических проверок CI (если есть) + то, что в неё не входит; иначе типовые по одной: type-check / eslint / stylelint / test / unused / format | `repo-conventions`, `delivery_setup`, `track-a`, `autotest` |
 | Версия Node / bootstrap | напр. Node ≥ N, `bootstrap:dev`, `bootstrap:certs` | `delivery_setup`, `repo-conventions` |
 | Dev-сервер | локальный хост:порт, команда `npm start` | `repo-conventions`, `delivery_setup` |
 | API-хосты | stage/prod API-хосты, ws-хост | `repo-conventions`, `delivery_setup` |
 | Дизайн-система | `design-system/ui-kit`, `tokens.css`, `src/tokens` | `delivery_prototype`, `track-a`, `repo-conventions` |
 | e2e | путь e2e-сюиты (напр. `e2e/web`), `data-test` через хелпер | `autotest*`, `selectors_sync` |
-| i18n | локали (напр. `en_US`/`ru_RU`), путь generated, команда build | `repo-conventions`, `delivery_setup`, `track-c` |
+| i18n | локали (напр. `en_US`/`ru_RU`), список локалей, которые заводятся руками (en + язык команды + языки ключевых рынков), путь generated, команда build | `repo-conventions`, `delivery_setup`, `track-a`, `track-c`, `access-gates` |
 | Git-конвенция | regex веток (feature/bugfix/…), префикс тикета | `repo-conventions` |
-| Мобильное приложение (нативный шелл) | пакет(ы) приложения, deeplink-схема (`⟪ADAPT: app://⟫`), объект JS-бриджа, ключ хранилища сессии, файлы pending-store/шифрохранилища, репо нативного шелла | `qa_mobile/*` |
+| Git-хост: MR и стейдж | вызов API создания MR/PR, формат prefill-ссылки, как из трейса деплой-джобы получается адрес слота | `repo-conventions`, `delivery_qa_smoke` |
+| Мобильное приложение (нативный шелл) | пакет(ы) приложения, deeplink-схема (`⟪ADAPT: app://⟫`), объект JS-бриджа, ключ хранилища сессии, ключ и формат записи входа в хранилище моста, признак приложения в адресе, файлы pending-store/шифрохранилища, репо нативного шелла | `qa_mobile/*` |
 
 > Общий принцип, который **оставлен как есть** (не плейсхолдер): «следуй git-конвенции своего репо
 > (обычно enforced хуками+CI), и **Claude не добавляет трейлер `Co-Authored-By` / `Generated with Claude
-> Code`** — иначе хук/CI отклонит пуш». Это ловушка Claude Code в любом репозитории.
+> Code`** — иначе хук/CI отклонит пуш». Это ловушка Claude Code в любом репозитории. Если репо запрещает
+> подписи агента и в описаниях MR/PR — их там тоже нет; описание никто автоматически не проверяет, агент
+> перечитывает его сам перед созданием и каждой правкой.
 
 ### Слой 3 — доменная модель продукта (болванки-шаблоны)
 
@@ -147,11 +151,11 @@ git-хост команды (`⟪ADAPT: ваш git-хост⟫`), дев-VPN (`�
 |---|---|
 | `context/platform.md` | обзор твоей платформы: что за продукт, ключевые поверхности |
 | `context/dca.md` | центральный объект твоего домена — переименуй файл под свой домен и перепиши |
-| `context/analytics.md` | как устроена твоя продуктовая аналитика в коде (функция логирования, трекеры, ключи окружений) + seed событий |
+| `context/analytics.md` | как устроена твоя продуктовая аналитика в коде (функция логирования, трекеры, ключи окружений, форма записи `dataLayer`, если трекер её ведёт) + seed событий |
 | `skills/event_tagging/reference/*` | правила нейминга, каталог свойств, снапшот таксономии и примеры разметки ВАШЕЙ аналитики (стартовые шаблоны) |
 | `delivery_qa_smoke/references/platform-map.md` | карта экранов/роутов: где что смотреть на смоуке |
-| `delivery_qa_smoke/references/test-data.md` | тестовые данные твоего продукта |
-| `delivery_qa_smoke/references/auth-scenario.md` | как логиниться в тестовое окружение |
+| `delivery_qa_smoke/references/test-data.md` | тестовые данные твоего продукта; там же канон правила «деньги на стейдже двигает человек» (в продукте без денег раздел удалить) |
+| `delivery_qa_smoke/references/auth-scenario.md` | как логиниться в тестовое окружение: ручки входа стенда, что кладётся в браузер (ключ хранилища, cookie), путь к e2e-хелперу API-логина |
 | «грабли ваших задач» в `repo-conventions.md` и треках | копи уроки из своих реальных задач |
 
 ### Слой «Именование»
@@ -260,20 +264,20 @@ _(заполняется автоматически — сводка всех `A
 
 | Файл (от корня репо) | Мест | Слой |
 |---|---|---|
-| `plugins/delivery/skills/delivery_orchestrator/references/repo-conventions.md` | 41 | репо/сборка/i18n/визуальный стандарт/аналитика |
-| `plugins/delivery/skills/delivery_setup/SKILL.md` | 28 | окружение/репо/i18n/визуальный стандарт/MCP аналитики |
+| `plugins/delivery/skills/delivery_orchestrator/references/repo-conventions.md` | 48 | репо/сборка/i18n/визуальный стандарт/аналитика |
+| `plugins/delivery/skills/delivery_setup/SKILL.md` | 29 | окружение/репо/i18n/визуальный стандарт/MCP аналитики |
 | `plugins/delivery/skills/autotest/references/autotest-conventions.md` | 29 | e2e |
 | `plugins/delivery/skills/delivery_orchestrator/references/second-repo-profile.md` | 26 | второй репо (опц.) |
 | `plugins/delivery/skills/qa_backend/references/backend-profile.md` | 25 | бэкенд-QA (профиль: стенды, деплой-джоба, логи/метрики, источники требований) |
-| `plugins/delivery/skills/delivery_qa_smoke/SKILL.md` | 16 | стейдж/деплой/события |
-| `plugins/delivery/skills/delivery_orchestrator/references/track-a.md` | 14 | флоу/репо/i18n/визуальный стандарт/аналитика |
+| `plugins/delivery/skills/delivery_qa_smoke/SKILL.md` | 17 | стейдж/деплой/события |
+| `plugins/delivery/skills/delivery_orchestrator/references/track-a.md` | 15 | флоу/репо/i18n/визуальный стандарт/аналитика |
 | `plugins/delivery/README.md` | 13 | онбординг/установка/визуальный стандарт/аналитика |
-| `plugins/delivery/skills/delivery_orchestrator/references/access-gates.md` | 13 | доступы/i18n/MCP аналитики |
+| `plugins/delivery/skills/delivery_orchestrator/references/access-gates.md` | 14 | доступы/i18n/MCP аналитики |
 | `plugins/delivery/context/platform.md` | 14 | продукт |
 | `plugins/delivery/skills/delivery_orchestrator/SKILL.md` | 11 | флоу/репо/визуальный стандарт/аналитика |
-| `plugins/delivery/skills/qa_mobile/references/cdp-recipes.md` | 9 | мобильный QA (CDP-рецепты) |
+| `plugins/delivery/skills/qa_mobile/references/cdp-recipes.md` | 10 | мобильный QA (CDP-рецепты) |
 | `plugins/delivery/skills/delivery_orchestrator/references/track-b.md` | 9 | флоу/репо |
-| `plugins/delivery/context/analytics.md` | 9 | продукт/аналитика (код + рецепт проверки) |
+| `plugins/delivery/context/analytics.md` | 10 | продукт/аналитика (код + рецепт проверки) |
 | `plugins/delivery/skills/event_tagging/reference/naming-conventions.md` | 9 | аналитика (правила нейминга — зона аналитика) |
 | `plugins/delivery/skills/delivery_orchestrator/references/track-c.md` | 8 | флоу/i18n/аналитика |
 | `plugins/delivery/skills/event_tagging/SKILL.md` | 7 | аналитика (платформа/MCP/проект) |
@@ -315,5 +319,5 @@ _(заполняется автоматически — сводка всех `A
 - **матрица обязательных состояний** (loading/empty/error/длинный текст/экстремальные числа/mobile/обе темы/интерактив) — та же логика: сослаться на свою или использовать перечисленный в тексте набор как есть.
 Файлы: `README.md`, `SLACK.md`, `delivery_orchestrator/SKILL.md` (+ §7.1), `repo-conventions.md`, `track-a.md`, `track-b.md`, `track-c.md`, `workspace-layout.md`, `delivery_prototype/SKILL.md`, `delivery_setup/SKILL.md`, `qa_mr/SKILL.md`.
 
-Файлы без инлайн-меток (готовы как есть, чистая механика; часть ссылается только на `⟦KEY⟧`-ключи профиля): `hooks/hooks.json`, `hooks/language-reminder.sh` (обезличен: отвечать на языке пользователя, английский — только для репо), `hooks/check-plugin-version.sh`, `commands/deliver.md`, `model-policy.md`, `SLACK.md` (только `⟦KEY⟧`), `qa_mr/references/{bug-report,checklist}.md`, `qa_mr/references/test-design-techniques.md` (домен-агностичный арсенал техник), `qa_backend/references/hints.md` (пустой накопитель), `qa_backend/references/matrix-review.md` (промпт адверсарного ревью матрицы, домен-агностичен), `event_tagging/reference/example-specs/01_banner_and_modal_events.md` (обезличенный пример разбора — замените своими) и `event_tagging/templates/README.md.tpl`. Гейт `hooks/delivery-context.sh` само-скоупит оба хука на проекты флоу — у него 2 `⟪ADAPT⟫`-места (path/remote паттерны, см. таблицу выше); из коробки хуки молчат везде, кроме папки с маркером `.delivery-flow` или совпадением по этим паттернам.
+Файлы без инлайн-меток (готовы как есть, чистая механика; часть ссылается только на `⟦KEY⟧`-ключи профиля): `hooks/hooks.json`, `hooks/language-reminder.sh` (обезличен: отвечать на языке пользователя, английский — только для репо), `hooks/check-plugin-version.sh`, `commands/deliver.md`, `model-policy.md`, `SLACK.md` (только `⟦KEY⟧`), `qa_mr/references/{bug-report,checklist}.md`, `qa_mr/references/test-design-techniques.md` (домен-агностичный арсенал техник), `qa_backend/references/hints.md` (пустой накопитель; в шапке — ссылка на правило о деньгах на стейдже), `qa_backend/references/matrix-review.md` (промпт адверсарного ревью матрицы, домен-агностичен), `event_tagging/reference/example-specs/01_banner_and_modal_events.md` (обезличенный пример разбора — замените своими) и `event_tagging/templates/README.md.tpl`. Гейт `hooks/delivery-context.sh` само-скоупит оба хука на проекты флоу — у него 2 `⟪ADAPT⟫`-места (path/remote паттерны, см. таблицу выше); из коробки хуки молчат везде, кроме папки с маркером `.delivery-flow` или совпадением по этим паттернам.
 <!-- ADAPT-REGISTRY-END -->

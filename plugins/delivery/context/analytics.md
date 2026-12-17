@@ -82,22 +82,43 @@ staging/dev). Важный факт для проверок: если dev-сер
    оформляется как ♻️ UPDATE в спеке.
 3. **Правка трогает вызов логирования** (B/C) → не переименовывать/удалять молча; смена семантики →
    ♻️ UPDATE / ❌ DEPRECATE через `event_tagging` или пинг аналитика.
-4. **Проверка, что событие стреляет** (dev-сервер — стадия 5; слот — смоук). Playwright слушает запросы
-   SDK; тело — JSON-батч со списком событий (пример для Amplitude: `{ events: [{ event_type,
-   event_properties, … }] }`):
+4. **Проверка, что событие стреляет** (dev-сервер — стадия 5; слот — смоук). Три способа, от дешёвого:
+
+   **а) `window.dataLayer` — сразу после действия, без сети** (если ваш GA-трекер кладёт туда каждое
+   событие; нет такого трекера — сразу к способу б):
    ```ts
-   const sent: Array<{ event_type: string; event_properties: Record<string, unknown> }> = [];
-   page.on('request', req => {
-     if (!req.url().includes('⟪ADAPT: эндпоинт приёма событий SDK вашей платформы, напр. /2/httpapi⟫')) return;
-     const body = req.postDataJSON() as { events?: Array<{ event_type: string; event_properties: Record<string, unknown> }> };
-     for (const e of body.events ?? []) sent.push({ event_type: e.event_type, event_properties: e.event_properties });
-   });
-   // …выполнить триггер из спеки…; SDK флашит батчем с задержкой → подождать или сменить экран
-   await page.waitForTimeout(5000);
-   expect(sent.filter(e => e.event_type === 'clicked_foo')).toHaveLength(1);                           // без дублей
-   expect(sent.find(e => e.event_type === 'clicked_foo')?.event_properties).toMatchObject({ place: 'modal' });
+   // ⟪ADAPT: форма записи dataLayer у вашего трекера — имена полей ниже условные (event_name / event_params)⟫
+   const sent = await page.evaluate(() =>
+     (window.dataLayer ?? []).filter(e => e?.event_name).map(e => ({ type: e.event_name, props: e.event_params })));
+   expect(sent.filter(e => e.type === 'clicked_foo')).toHaveLength(1);                    // без дублей
+   expect(sent.find(e => e.type === 'clicked_foo')?.props).toMatchObject({ place: 'modal' });
    ```
+   Это единственный способ для события, которое **заблокировано в трекинг-плане** платформы: в проекте
+   аналитики его не видно, пока аналитик не разблокирует.
+
+   **б) Перехват запроса SDK.** Тело — JSON-батч со списком событий (пример для Amplitude: `{ events:
+   [{ event_type, event_properties, … }] }`), и SDK обычно шлёт его **сжатым gzip**: `postData()` и
+   `postDataJSON()` тогда дают мусор или пусто — читать `postDataBuffer()` и распаковывать. Перехват ставить
+   **до первой загрузки** страницы:
+   ```ts
+   import { gunzipSync } from 'node:zlib';
+   const sent: Array<{ event_type: string; event_properties: Record<string, unknown> }> = [];
+   await page.route('⟪ADAPT: эндпоинт приёма событий SDK вашей платформы, напр. **/2/httpapi⟫', async route => {
+     const buf = route.request().postDataBuffer();
+     const text = buf && buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf).toString('utf8') : (buf?.toString('utf8') ?? '{}');
+     for (const e of JSON.parse(text).events ?? []) sent.push({ event_type: e.event_type, event_properties: e.event_properties });
+     await route.continue();
+   });
+   // …открыть страницу, выполнить триггер из спеки…; SDK флашит батчем с задержкой → подождать или сменить экран
+   await page.waitForTimeout(5000);
+   expect(sent.filter(e => e.event_type === 'clicked_foo')).toHaveLength(1);
+   ```
+   Последнее событие цепочки может задержаться: при неготовом SDK хендлер держит событие в своей очереди
+   и отправляет со следующим.
+
+   **в) MCP платформы аналитики по тестовому проекту** (dev/стейдж шлют тестовым ключом; в прод-проекте
+   этих событий нет): свежие даты первого и последнего появления события и реально пришедшие свойства.
+   В тестовом проекте лежат и свойства прошлых версий кода — смотри даты, а не только состав.
+
    Сверять **каждое** 🆕/♻️ событие спеки: триггер, свойства, типы; `shown_*` не стреляет на монтирование без
-   реального показа. Запасной путь — MCP платформы аналитики по **тестовому** проекту (dev/стейдж шлют
-   тестовым ключом; в прод-проекте этих событий нет). Результат — в `notes.md`; расхождение → правка кода
-   или спеки, не «и так сойдёт».
+   реального показа. Результат — в `notes.md`; расхождение → правка кода или спеки, не «и так сойдёт».

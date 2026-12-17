@@ -1,6 +1,6 @@
 ---
 name: delivery_setup
-description: Use at the very start of the delivery flow (step 0), once per machine — checks and sets up the environment and access needed to ship a change: reads the frontend repo CLAUDE.md, verifies Node, git, frontend-repo access, dev-VPN, and MCP (figma/notion). Surfaces clear access-gate instructions when something needs a human action.
+description: Use at the very start of the delivery flow (step 0), once per machine — checks and sets up the environment and access needed to ship a change: reads the frontend repo instruction files (AGENTS.md or CLAUDE.md) and area rules, verifies Node, git, frontend-repo access, dev-VPN, and MCP (figma/notion). Surfaces clear access-gate instructions when something needs a human action.
 ---
 
 # delivery_setup — шаг 0: окружение и доступы
@@ -61,30 +61,44 @@ printf 'protocol=https\nhost=⟦GIT_HOST⟧\nusername=oauth2\npassword=%s\n' "$G
 > (`grep 'ADAPT:' context/repo-profile.md` не пусто) — адаптация не завершена, см. `ADAPT.md`.
 
 **Сначала пойми, какой репо правим** (если их несколько) — от этого зависят команды, i18n и проверка.
-Для основного фронта `CLAUDE.md` фронт-репо это **единственный источник правды по правилам кода/git** (правила,
-green-sequence, нейминг, i18n). **Читай его (и нужные `docs/*`) первым делом и сверяйся на реализации/перед MR —
-не полагайся на память и не считай выжимку в `repo-conventions.md` заменой** (она лишь навигация + грабли,
-которых в доках нет; правила во фронте **меняются**).
+Для основного фронта файл инструкций репо (`AGENTS.md` или `CLAUDE.md`) и правила по областям, если они
+есть (напр. каталог `.claude/rules/`), — это **единственный источник правды по правилам кода/git** (правила,
+green-sequence, нейминг, i18n). Один файл бывает лишь ссылкой на другой (`CLAUDE.md` из одной строки
+`@AGENTS.md`) — читай тот, где лежат правила. **Читай их (и нужные `docs/*`) первым делом и сверяйся на
+реализации/перед MR — не полагайся на память и не считай выжимку в
+`../delivery_orchestrator/references/repo-conventions.md` заменой** (она лишь навигация + грабли, которых в
+доках нет; правила во фронте **меняются**).
+
+Сессия флоу открыта в рабочей папке, а не во фронт-репо, поэтому его правила **сами не подгружаются**:
+Claude Code подключает файлы инструкций и правила по областям только внутри того репо, где открыта сессия.
+Основной клон мог сильно отстать — сначала обнови его.
 
 ```bash
 # Путь к фронт-репо: спроси человека или возьми из FRONTEND_REPO в .env рабочей папки.
 FE="⟦FRONTEND_REPO⟧"
-cat "$FE/CLAUDE.md" "$FE/⟪ADAPT: путь к главному под-CLAUDE.md, напр. apps/<app>/CLAUDE.md⟫"   # главный источник правил
+git -C "$FE" pull --ff-only          # только если клон чистый и на main; иначе fetch и читать через git show origin/main:<файл>
+cat "$FE/⟪ADAPT: корневой файл инструкций, AGENTS.md или CLAUDE.md⟫" "$FE/⟪ADAPT: путь к главному под-гайду, напр. apps/<app>/AGENTS.md⟫"   # главный источник правил
+ls "$FE/⟪ADAPT: каталог правил по областям, если есть, напр. .claude/rules/⟫"   # открой те, что касаются задачи (код, стили, тесты, i18n…)
 # По задаче — релевантные доки: ⟪ADAPT: релевантные docs/* вашего репо, напр. docs/styling.md · docs/i18n.md · docs/boundaries.md ·
 # docs/for-backend-developers.md (для не-фронтендеров, правящих через AI).⟫
 ```
 
+**Перед первым коммитом и перед созданием или правкой описания MR** перечитай в файле инструкций репо
+раздел про git (ветки, коммиты, описания MR): если он запрещает подписи агента (`Co-Authored-By`,
+`Generated with …`) — запрет действует **и в коммитах, и в описаниях MR**, и это правило важнее настроек
+агента по умолчанию.
+
 **Авто-флаг дрейфа правил** (фронтендер мог подлить новые правила/хуки — лови это, а не узнавай по отклонённому пушу):
 ```bash
 git -C "$FE" fetch origin -q
-git -C "$FE" log --oneline -12 origin/main -- CLAUDE.md ⟪ADAPT: пути CLAUDE.md/docs/git-lint/hooks вашего репо, напр. apps/<app>/CLAUDE.md apps/<app>/docs ci/git-lint .githooks⟫
+git -C "$FE" log --oneline -12 origin/main -- ⟪ADAPT: пути файлов инструкций/правил/docs/git-lint/hooks вашего репо, напр. AGENTS.md CLAUDE.md apps/<app>/AGENTS.md .claude/rules apps/<app>/docs ci/git-lint .githooks⟫
 ```
 Свежие коммиты по этим файлам → прочитай изменённые секции в актуальных доках и следуй им. Если правка задевает
 то, что зашито в плагин (git-конвенция, процесс) и **расходится** с ним — следуй фронту и **флагни владельцу плагина**,
 что скилл стоит подправить.
 
-Сохрани ключевые правила в своём контексте. Не перечитывай эти файлы повторно в ходе флоу —
-береги кэш.
+Сохрани ключевые правила в своём контексте. Целиком эти файлы в ходе флоу повторно не читай — береги
+кэш; исключение — короткий раздел про git перед коммитом и перед MR.
 
 > **Для непостоянных фронтендеров (бэк/QA/дизайн), правящих фронт через AI** — если во фронт-репо есть
 > док вроде `⟪ADAPT: путь к гайду для не-фронтендеров, если есть, напр. apps/<app>/docs/for-backend-developers.md⟫`
@@ -509,7 +523,7 @@ echo "Сервер готов → https://⟪ADAPT: локальный dev-хо�
 ```
 Готовность к флоу доставки:
 
-  [ ] CLAUDE.md фронт-репо прочитан (правила кода загружены в контекст)
+  [ ] Файл инструкций фронт-репо (AGENTS.md / CLAUDE.md) и правила затронутой области прочитаны (на свежей основной ветке)
   [ ] Требуемый Node активен (node -v = ⟪ADAPT: ожидаемая версия, напр. v24.x.x⟫)
   [ ] bootstrap выполнен на требуемом Node (нативные бинари корректны)
   [ ] git установлен, credential.helper настроен

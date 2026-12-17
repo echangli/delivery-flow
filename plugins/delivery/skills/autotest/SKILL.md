@@ -38,7 +38,7 @@ description: Use when someone asks to write or extend a durable Playwright e2e a
    до зелёного. Затем ⟪ADAPT: команды проверки типов + линта e2e, напр. npm run ci:type + npm run ci:eslint⟫
    из `⟦E2E_PATH⟧`. **Менял код фронта**
    (напр. добавил `data-test` через ⟦DATA_TEST_HELPER⟧ в `⟦APP_PATH⟧`) — прогони green-sequence и там
-   (`⟪ADAPT: полный green-sequence фронта, напр. ci:type/ci:eslint/oxfmt/knip, из корня⟫`) и пройди **dev-check стадии 5 перед push**:
+   (`⟪ADAPT: полный green-sequence фронта — составная команда статических проверок CI из корня, если она есть; иначе ci:type/ci:eslint/oxfmt/knip⟫`) и пройди **dev-check стадии 5 перед push**:
    подтверди, что элемент рендерится и `data-test` реально в DOM (проще всего — живой клик/прогон
    спеки против дев-сервера `⟪ADAPT: URL локального дев-сервера⟫`), иначе hook-гейт не пустит пуш.
 7. **MR.** **Прочитай `${CLAUDE_PLUGIN_ROOT}/skills/delivery_orchestrator/references/repo-conventions.md`
@@ -46,7 +46,7 @@ description: Use when someone asks to write or extend a durable Playwright e2e a
    ветка `⟪ADAPT: префикс e2e-веток, напр. feature-e2e-*⟫`; коммиты английские по стилю репо и **БЕЗ трейлера
    `Co-Authored-By`/`Generated with Claude Code`** (CI-джоба Code Check отклонит MR; в git-worktree хук
    `commit-msg` не executable → локально пропустит, не обманись — попал трейлер, `git commit --amend`
-   + `git push --force-with-lease` своей ветки); draft-MR **предзаполненной markdown-ссылкой** (не голый
+   + `git push --force-with-lease` своей ветки); draft-MR — через API git-хоста или **предзаполненной markdown-ссылкой** (не голый
    URL/не code-блок; `Draft:`-префикс, англ. title/description, чек-лист `- [ ]`), ссылку давать
    **после** успешного пуша + пояснить, где найти MR (Code → Merge requests → Open).
 
@@ -58,6 +58,7 @@ description: Use when someone asks to write or extend a durable Playwright e2e a
 - Тест должен быть **зелёным на слоте** до передачи в MR — «написан, но не прогнан» не сдаём;
   нет доступного слота → пометь `[не прогнано: нет слота]` явно.
 - Скилл не коммитит без запроса — код пишется в ветку, коммит/пуш согласуй с пользователем.
-- **Коммиты во фронт-репо — без `Co-Authored-By`/`Generated with Claude Code`** (переопределяет дефолт
-  Claude Code; иначе CI Code Check заворачивает MR). Правила MR — из `repo-conventions.md`, читать перед
-  оформлением, не по памяти (краткая версия в `CLAUDE.md` неполна).
+- **Коммиты во фронт-репо — без `Co-Authored-By`/`Generated with …`; описания MR — тоже, если репо это
+  запрещает** (правило репо важнее дефолта Claude Code; коммит заворачивают хук и CI, описание MR не
+  проверяет никто — перечитай его сам). Правила MR — из `repo-conventions.md`, читать перед оформлением,
+  не по памяти.

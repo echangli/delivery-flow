@@ -70,8 +70,9 @@ Playwright ищет `src/**/*.spec.ts` рекурсивно — при доба�
     …
   });
   ```
-  Фикстура логинится **через API** (`apiLoginTempWallet` → credentials в localStorage через
-  `addInitScript`) и пополняет через `apiTopUp` (`⟪ADAPT: эндпойнт пополнения баланса, напр. POST /api/balance/top-up/v1⟫`, Bearer-токен,
+  Фикстура логинится **через API** (`apiLoginTempWallet` → сессия в браузере: запись credentials в
+  localStorage, а если стенд перешёл на сессии с refresh-cookie и идентификатором сессии — ещё и cookie;
+  первоисточник — код фикстуры в e2e) и пополняет через `apiTopUp` (`⟪ADAPT: эндпойнт пополнения баланса, напр. POST /api/balance/top-up/v1⟫`, Bearer-токен,
   заголовки из `api/gateway.ts`). API-хост — `E2E_API_URL` (дефолт `⟦STAGE_API_HOST⟧`).
 - **UI-логин** (`authSteps.loginViaTempWallet(page, joinFrom)`) остаётся только там, где сам логин —
   тестируемый флоу (`auth/*.spec.ts`); `joinFrom: 'header'` на desktop, `'nav'` на tablet/phone.
